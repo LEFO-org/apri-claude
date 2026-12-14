@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Apri in Claude</title>
+<style>
+  :root {
+    --paper: #FAFAF8; --ink: #2B2C2C; --text: #4D4F4F;
+    --green: #96C23D; --green-deep: #5E7D27; --line: #E4E5E0; --tint: #F4F8EC;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--text);
+    font-family: Calibri, Carlito, "Segoe UI", system-ui, sans-serif;
+    font-size: 17px; line-height: 1.5;
+  }
+  main { max-width: 720px; margin: 0 auto; padding: 40px 24px 56px; }
+  .occhiello, .etichetta {
+    font-family: var(--mono); font-size: 12px; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--green-deep); margin: 0 0 8px;
+  }
+  .occhiello::before { content: "\25A0  "; color: var(--green); }
+  h1 { color: var(--ink); font-size: 28px; line-height: 1.2; margin: 0 0 16px; }
+  p { margin: 0 0 16px; }
+  .stato {
+    border-left: 4px solid var(--green); background: var(--tint);
+    padding: 12px 16px; margin: 0 0 24px; color: var(--ink);
+  }
+  .azioni { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 32px; }
+  .btn {
+    display: inline-block; padding: 12px 18px; border: 1px solid var(--ink);
+    border-radius: 2px; background: #fff; color: var(--ink);
+    font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+  }
+  .btn.primario { background: var(--ink); color: #fff; }
+  .btn:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+  pre {
+    white-space: pre-wrap; overflow-wrap: anywhere; margin: 0;
+    background: #fff; border: 1px solid var(--line); border-radius: 2px;
+    padding: 16px; font-family: inherit; font-size: 16px; color: var(--ink);
+  }
+  .nota { font-size: 14px; margin-top: 28px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p class="occhiello">Apri in Claude</p>
+
+  <div id="con-testo" hidden>
+    <h1 id="titolo">Approfondisci con Claude</h1>
+    <p class="stato" id="stato" role="status"></p>
+    <div class="azioni" id="azioni">
+      <a class="btn primario" id="apri-code" href="#">Apri in Claude Code</a>
+      <button class="btn" id="copia" type="button">Copia il testo</button>
+      <a class="btn" id="apri-web" href="#">Apri su claude.ai</a>
+    </div>
+    <p class="etichetta">Il testo per Claude</p>
+    <pre id="testo"></pre>
+    <p class="nota">Il testo sta dopo il simbolo # dell'indirizzo: il browser lo usa qui e non lo manda al server. In Claude il messaggio non parte da solo: lo leggi e lo invii tu.</p>
+  </div>
+
+  <div id="senza-testo" hidden>
+    <h1>Nessun testo da aprire</h1>
+    <p>Questa pagina apre una nuova sessione di Claude Code, o una chat su claude.ai, con un testo già scritto. Il testo arriva nell'indirizzo, dopo il simbolo #, nella forma <code>#q=…</code>. In questo indirizzo non c'è.</p>
+  </div>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var parametri = new URLSearchParams(location.hash.slice(1));
+  var testo = parametri.get("q") || "";
+  var cartella = parametri.get("cartella") || "";
+
+  if (!testo.trim()) { $("senza-testo").hidden = false; return; }
+  $("con-testo").hidden = false;
+
+  var linkCode = "claude://code/new?q=" + encodeURIComponent(testo) +
+    (cartella ? "&folder=" + encodeURIComponent(cartella) : "");
+  var linkWeb = "https://claude.ai/new?q=" + encodeURIComponent(testo);
+
+  $("testo").textContent = testo;
+  $("apri-code").href = linkCode;
+  $("apri-web").href = linkWeb;
+
+  var telefono = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  function stato(messaggio) { $("stato").textContent = messaggio; }
+
+  function selezionaTesto() {
+    var intervallo = document.createRange();
+    intervallo.selectNodeContents($("testo"));
+    var selezione = window.getSelection();
+    selezione.removeAllRanges();
+    selezione.addRange(intervallo);
+  }
+
+  function copia() {
+    if (!navigator.clipboard || !window.isSecureContext) { return Promise.resolve(false); }
+    return navigator.clipboard.writeText(testo).then(
+      function () { return true; },
+      function () { return false; }
+    );
+  }
+
+  $("copia").addEventListener("click", function () {
+    copia().then(function (riuscito) {
+      if (riuscito) {
+        stato("Testo copiato negli appunti.");
+      } else {
+        selezionaTesto();
+        stato("Il browser non mi lascia copiare: il testo qui sotto è selezionato, copialo con Cmd+C.");
+      }
+    });
+  });
+
+  if (telefono) {
+    $("apri-web").classList.add("primario");
+    $("apri-code").classList.remove("primario");
+    $("azioni").insertBefore($("apri-web"), $("apri-code"));
+    $("apri-code").hidden = true;
+    stato("Dal telefono: apri il testo su claude.ai oppure copialo.");
+    return;
+  }
+
+  $("titolo").textContent = "Apertura di Claude Code";
+  stato("Sto aprendo una nuova sessione di Claude Code con questo testo. Se il browser chiede il permesso, consenti l'apertura di Claude. Se non si apre niente, premi «Apri in Claude Code».");
+  copia().then(function (riuscito) {
+    if (riuscito) { stato($("stato").textContent + " Il testo è anche negli appunti."); }
+  });
+  setTimeout(function () { location.href = linkCode; }, 400);
+})();
+</script>
+</body>
+</html>
